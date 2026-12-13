@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.personaMode in ['COMPANION', 'JARVIS_PRO', 'BILINGUAL_URDU', 'PURE_URDU'] &&
+             data.voiceEnabled is bool &&
+             data.voicePitch is number && data.voicePitch >= 0.5 && data.voicePitch <= 1.5 &&
+             data.voiceRate is number && data.voiceRate >= 0.5 && data.voiceRate <= 1.5 &&
+             (!('voiceLanguage' in data) || data.voiceLanguage in ['ur-PK', 'en-US']) &&
+             (!('voiceProfile' in data) || (data.voiceProfile is string && data.voiceProfile.size() >= 1 && data.voiceProfile.size() <= 32)) &&
+             (!('activeElevenVoiceId' in data) || (data.activeElevenVoiceId is string && data.activeElevenVoiceId.size() <= 64)) &&
+             (!('activeElevenVoiceLabel' in data) || (data.activeElevenVoiceLabel is string && data.activeElevenVoiceLabel.size() <= 80)) &&
+             (!('autoRunApps' in data) || data.autoRunApps is bool) &&
+             (!('autoSharePosts' in data) || data.autoSharePosts is bool) &&
+             (!('hapticsEnabled' in data) || data.hapticsEnabled is bool) &&
+             (!('animationsEnabled' in data) || data.animationsEnabled is bool) &&
+             (!('darkTheme' in data) || data.darkTheme is bool) &&
+             data.activePlan in ['FREE', 'PLUS', 'PRO'] &&
+             data.preferredPayment in ['FREE_TIER', 'EASYPAISA', 'JAZZCASH', 'NAYAPAY', 'SADAPAY', 'BANK_TRANSFER', 'INTERNATIONAL_CARD', 'GOOGLE_PLAY'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+             data.sender in ['USER', 'ANAYA'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 8000 &&
+             data.personaTag in ['COMPANION', 'JARVIS_PRO', 'BILINGUAL_URDU', 'PURE_URDU', 'SOCIAL', 'DEV'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudioDraft(data, userId) {
+      return data.userId == userId &&
+             data.category in ['WHATSAPP', 'INSTAGRAM', 'FACEBOOK', 'TERMUX', 'GITHUB', 'APK_BUILD'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'personaMode', 'voiceEnabled',
+                         'voicePitch', 'voiceRate', 'activePlan', 'preferredPayment',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'personaMode', 'voiceEnabled',
+                         'voicePitch', 'voiceRate', 'voiceLanguage', 'voiceProfile',
+                         'activeElevenVoiceId', 'activeElevenVoiceLabel',
+                         'autoRunApps', 'autoSharePosts', 'hapticsEnabled', 'animationsEnabled', 'darkTheme',
+                         'activePlan', 'preferredPayment', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'personaMode', 'voiceEnabled',
+                         'voicePitch', 'voiceRate', 'voiceLanguage', 'voiceProfile',
+                         'activeElevenVoiceId', 'activeElevenVoiceLabel',
+                         'autoRunApps', 'autoSharePosts', 'hapticsEnabled', 'animationsEnabled', 'darkTheme',
+                         'activePlan', 'preferredPayment', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'sender', 'text', 'personaTag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sender', 'text', 'personaTag', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sender == existing().sender &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChatMessage(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'personaTag', 'updatedAt']);
+      }
+
+      match /drafts/{draftId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(draftId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().keys().hasAll(['userId', 'category', 'title', 'content', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'title', 'content', 'createdAt', 'updatedAt']) &&
+                         isValidStudioDraft(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidStudioDraft(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'content', 'updatedAt']);
+      }
+    }
+  }
+}

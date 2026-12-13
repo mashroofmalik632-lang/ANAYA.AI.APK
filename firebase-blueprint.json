@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user settings, Anaya persona preference, voice parameters, and membership plan state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "Optional email address" },
+        "personaMode": { "type": "string", "enum": ["COMPANION", "JARVIS_PRO", "BILINGUAL_URDU", "PURE_URDU"] },
+        "voiceEnabled": { "type": "boolean", "description": "Whether Anaya speaks replies aloud" },
+        "voicePitch": { "type": "number", "description": "TTS voice pitch between 0.5 and 1.5" },
+        "voiceRate": { "type": "number", "description": "TTS speech rate between 0.5 and 1.5" },
+        "voiceLanguage": { "type": "string", "enum": ["ur-PK", "en-US"], "description": "Preferred speech/TTS locale" },
+        "voiceProfile": {
+          "type": "string",
+          "enum": ["ANAYA", "KAVYA", "JAVERIA", "ZOYA", "MAHIRA", "SANA", "AYESHA", "NOOR", "RIDA", "ZAIN", "AARAV", "HAMZA", "KABIR", "DANYAL"],
+          "description": "Selected Girls or Boys voice character"
+        },
+        "activeElevenVoiceId": { "type": "string", "description": "Optional custom ElevenLabs voice ID override" },
+        "activeElevenVoiceLabel": { "type": "string", "description": "Display label of custom bound ElevenLabs voice" },
+        "autoRunApps": { "type": "boolean", "description": "Automatically launch requested apps/settings from chat or voice" },
+        "autoSharePosts": { "type": "boolean", "description": "Automatically open app share/upload sheet after generating posts" },
+        "hapticsEnabled": { "type": "boolean", "description": "Enable tactile haptic feedback on buttons and voice actions" },
+        "animationsEnabled": { "type": "boolean", "description": "Enable orbital particles and holographic wave animations" },
+        "darkTheme": { "type": "boolean", "description": "Whether Dark Liquid Glass theme is active" },
+        "activePlan": { "type": "string", "enum": ["FREE", "PLUS", "PRO"] },
+        "preferredPayment": { "type": "string", "enum": ["FREE_TIER", "EASYPAISA", "JAZZCASH", "NAYAPAY", "SADAPAY", "BANK_TRANSFER", "INTERNATIONAL_CARD", "GOOGLE_PLAY"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "personaMode",
+        "voiceEnabled",
+        "voicePitch",
+        "voiceRate",
+        "activePlan",
+        "preferredPayment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persisted conversation turn between the user and Anaya.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "sender": { "type": "string", "enum": ["USER", "ANAYA"] },
+        "text": { "type": "string", "description": "Message text content" },
+        "personaTag": { "type": "string", "enum": ["COMPANION", "JARVIS_PRO", "BILINGUAL_URDU", "PURE_URDU", "SOCIAL", "DEV"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "sender", "text", "personaTag", "createdAt", "updatedAt"]
+    },
+    "StudioDraft": {
+      "title": "StudioDraft",
+      "description": "AI-generated social post or developer/Termux/GitHub/APK script saved by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "category": { "type": "string", "enum": ["WHATSAPP", "INSTAGRAM", "FACEBOOK", "TERMUX", "GITHUB", "APK_BUILD"] },
+        "title": { "type": "string", "description": "Short draft title" },
+        "content": { "type": "string", "description": "Generated post or code/command body" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "category", "title", "content", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user Anaya profile, voice configuration, and plan metadata."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User's private chat history with Anaya."
+    },
+    "/users/{userId}/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/StudioDraft" },
+      "description": "User's saved social posts and Termux/GitHub/APK scripts."
+    }
+  }
+}

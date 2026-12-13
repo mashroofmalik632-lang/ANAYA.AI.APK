@@ -1,0 +1,6 @@
+{
+  "name": "Anaya",
+  "description": "Anaya is an AI voice and chat companion assistant with realistic 3D persona, social post drafting, developer workflow helpers, app launchers, and membership plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
